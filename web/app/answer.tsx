@@ -140,7 +140,7 @@ const components: Components = {
     const tagged = kids.length > 0 && kids.every((k) => /^\[[^\]]+\]/.test(textOf(k).trim()));
     if (tagged) {
       return (
-        <ul className="!my-1 rounded-xl border border-line bg-white px-3.5">
+        <ul className="!my-1 rounded-xl border border-line bg-white !px-3.5">
           {kids.map((k, i) => {
             const s = textOf(k).trim();
             const m = s.match(/^\[([^\]]+)\]\s*(.*)$/s);

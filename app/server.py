@@ -58,6 +58,16 @@ class WeeklyPattern(BaseModel):
     model_config = {"populate_by_name": True}
 
 
+KEEP = ("ok", "error", "rules_version", "mode", "period", "hourly_wage", "total_work", "summary", "results", "report_markdown", "drafts")
+
+
+def compact(r: dict) -> dict:
+    """빌더의 도구 출력 길이 제한 안에 들도록 표로 이미 정리된 중복 필드(shifts·weeks·issues 등)를 뺀다."""
+    if not isinstance(r, dict) or not r.get("ok"):
+        return r
+    return {k: r[k] for k in KEEP if k in r}
+
+
 @mcp.tool()
 def analyze_pay(
     hourly_wage: int,
@@ -94,13 +104,13 @@ def analyze_pay(
     - mode: 'worker'(근로자) 또는 'employer'(사업주 사전 점검)
     - workplace_name: 사업장 이름(문안 표기용, 20자 이내)
 
-    출력: results(경우별 받아야 할 돈·받은 돈·차액·항목), weeks, issues, good, assumptions, drafts, report_markdown(위 내용을 표로 정리한 글)"""
+    출력: summary(결론 한 줄), results(경우별 받아야 할 돈·받은 돈·차액·항목), report_markdown(주별 계산·확인된 문제·근거 조문·가정을 표로 정리한 글), drafts(문안)"""
     wp = weekly_pattern.model_dump(by_alias=True) if weekly_pattern else None
-    return safe(engine.analyze,hourly_wage=hourly_wage, work_log=work_log, weekly_pattern=wp, workplace_5plus=workplace_5plus,
+    return compact(safe(engine.analyze,hourly_wage=hourly_wage, work_log=work_log, weekly_pattern=wp, workplace_5plus=workplace_5plus,
                           paid_amount=paid_amount, paid_after_3_3_tax=paid_after_3_3_tax, year=year, probation=probation,
                           contract_months=contract_months, employment_start=employment_start, simple_labor=simple_labor,
                           employment_ended_on=employment_ended_on, no_break_actually=no_break_actually,
-                          payslip_given=payslip_given, contract_written=contract_written, mode=mode, workplace_name=workplace_name)
+                          payslip_given=payslip_given, contract_written=contract_written, mode=mode, workplace_name=workplace_name))
 
 
 @mcp.tool()

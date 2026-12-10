@@ -308,6 +308,7 @@ def analyze(
                             야간=hm(x["night"]) if x["night"] else "", 공휴일=x["holiday"] or "", 적용시급=x["rate"]) for x in days],
     )
     result["drafts"] = drafts(result, workplace_name)
+    result["summary"] = summarize(result)
     result["report_markdown"] = render(result)
     return result
 
@@ -353,6 +354,26 @@ def drafts(r, workplace_name=None):
                        "3. 노동포털(labor.moel.go.kr)에서 임금체불 진정을 접수합니다(무료).",
                        "4. 퇴사했다면 14일 안에 정산해야 하고, 늦어지면 연 20% 지연이자가 붙습니다.", "5. 임금채권은 3년이 지나면 소멸하니 미루지 마세요."]
     return out
+
+
+def summarize(r):
+    res = r["results"]
+    if r.get("mode") == "employer":
+        if len(res) == 1:
+            return f"이번 기간 지급할 총액은 {comma(res[0]['받아야할돈'])}입니다."
+        return f"5인 미만이면 {comma(res[0]['받아야할돈'])}, 5인 이상이면 {comma(res[1]['받아야할돈'])}을 지급해야 합니다."
+    if res[0]["차액"] is None:
+        if len(res) == 1:
+            return f"받아야 할 돈은 {comma(res[0]['받아야할돈'])}입니다."
+        return f"받아야 할 돈은 5인 미만이면 {comma(res[0]['받아야할돈'])}, 5인 이상이면 {comma(res[1]['받아야할돈'])}입니다."
+    gaps = [x["차액"] for x in res]
+    if len(res) == 1:
+        return f"{comma(gaps[0])}을 덜 받았을 가능성이 높습니다." if gaps[0] > 0 else "급여는 제대로 받았습니다."
+    if gaps[0] > 0:
+        return f"최소 {comma(gaps[0])}을 덜 받았을 가능성이 높습니다. 상시 근로자가 5명 이상이면 {comma(gaps[1])}까지 차이가 납니다."
+    if gaps[1] > 0:
+        return f"5인 미만 사업장이면 제대로 받았지만, 5명 이상이면 {comma(gaps[1])}을 덜 받은 것입니다."
+    return "급여는 제대로 받았습니다."
 
 
 def render(r):

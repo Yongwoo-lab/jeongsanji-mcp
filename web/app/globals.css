@@ -66,6 +66,9 @@ body {
 .answer ul > li:has(> ol:first-child)::before { display: none; }
 .answer li > ol:first-child { counter-reset: none; margin: 0; }
 .answer ul.issues { padding: 0 14px; }
+/* 진정 요지 같은 코드 블록: 휴대폰에서 옆으로 잘리지 않게 줄바꿈하고 본문 글꼴로 */
+.answer pre { white-space: pre-wrap; overflow-wrap: anywhere; word-break: keep-all; font-family: inherit; font-size: 14px; line-height: 1.7; background: #fafbfc; border: 1px solid var(--color-line); border-radius: 12px; padding: 10px 14px; margin: 8px 0; }
+.answer pre code { font-family: inherit; white-space: inherit; }
 .answer table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .answer th { text-align: left; font-weight: 600; color: var(--color-t3); font-size: 12.5px; padding: 7px 8px; border-bottom: 1px solid var(--color-line); background: #fafbfc; white-space: nowrap; }
 .answer td { padding: 8px; border-bottom: 1px solid var(--color-line2); vertical-align: top; }

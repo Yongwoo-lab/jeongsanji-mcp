@@ -71,7 +71,15 @@ export default function Home() {
     return () => clearInterval(t);
   }, [busy]);
 
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [msgs, busy]);
+  useEffect(() => {
+    // 새 답변이 오면 답변의 첫머리(점검 결과)로, 그 밖에는 맨 아래로 내린다
+    const last = msgs[msgs.length - 1];
+    if (!busy && last?.role === "bot" && !last.error) {
+      document.getElementById(`msg-${msgs.length - 1}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [msgs, busy]);
 
   useEffect(() => {
     const el = inputRef.current;
@@ -234,7 +242,7 @@ export default function Home() {
                 ) : m.error ? (
                   <div key={i} className="rounded-2xl border border-chk/30 bg-chk-bg px-4 py-3 text-[15px] text-chk" role="alert">{m.text}</div>
                 ) : (
-                  <Answer key={i} text={m.text} />
+                  <div key={i} id={`msg-${i}`} className="scroll-mt-[76px]"><Answer text={m.text} /></div>
                 ),
               )}
               {busy && (

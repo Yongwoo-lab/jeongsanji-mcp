@@ -4,7 +4,7 @@ import { MOCK_ANSWER, MOCK_FOLLOWUP } from "@/lib/mock";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const ENDPOINT = process.env.AGENT_ENDPOINT || "https://jeongsanji-eab6ea.agent.be-myagent.ai/agent/v1/run";
+const ENDPOINT = process.env.AGENT_ENDPOINT || "https://jeongsanji-1ea49b.agent.be-myagent.ai/agent/v1/run";
 const MAX_TEXT = 2000;
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const LIMIT = 6; // 1분에 6회

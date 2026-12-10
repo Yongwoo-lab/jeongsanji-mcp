@@ -1,5 +1,5 @@
 "use client";
-import { Children, isValidElement, useState, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -47,22 +47,65 @@ function Issue({ tag, body }: { tag: string; body: string }) {
   );
 }
 
+async function writeClip(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // 카카오톡 등 앱 안 브라우저처럼 clipboard API가 막힌 경우
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:0;left:0;opacity:0;";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
+    ta.remove();
+    return ok;
+  }
+}
+
 function CopyCard({ children }: { children: ReactNode }) {
-  const [done, setDone] = useState(false);
-  const raw = textOf(children).replace(/\n{3,}/g, "\n\n").trim();
+  const [state, setState] = useState<"" | "done" | "fail">("");
+  const body = useRef<HTMLDivElement>(null);
   const copy = async () => {
-    try { await navigator.clipboard.writeText(raw); setDone(true); setTimeout(() => setDone(false), 1800); } catch { /* 권한 없음 */ }
+    const raw = (body.current?.innerText || "").replace(/\n{3,}/g, "\n\n").trim();
+    setState((await writeClip(raw)) ? "done" : "fail");
+    setTimeout(() => setState(""), 2400);
   };
   return (
     <div className="my-2.5 overflow-hidden rounded-xl border border-line bg-[#fafbfc]">
-      <div className="flex items-center justify-between border-b border-line2 bg-white px-3.5 py-2">
-        <span className="text-[13px] font-semibold text-t2">메시지 문안</span>
-        <button type="button" onClick={copy} className={`h-8 rounded-lg px-3 text-[13px] font-bold ${done ? "bg-ok-bg text-ok" : "border border-primary-20 bg-white text-primary-dark"}`} aria-live="polite">
-          {done ? "복사했어요" : "복사"}
+      <div className="flex items-center justify-between gap-2 border-b border-line2 bg-white px-3.5 py-2">
+        <span className="text-[13px] font-semibold text-t2">{state === "fail" ? "글을 길게 눌러 복사해 주세요" : "메시지 문안"}</span>
+        <button type="button" onClick={copy} className={`h-8 flex-none rounded-lg px-3 text-[13px] font-bold ${state === "done" ? "bg-ok-bg text-ok" : "border border-primary-20 bg-white text-primary-dark"}`} aria-live="polite">
+          {state === "done" ? "복사했어요" : "복사"}
         </button>
       </div>
-      <div className="px-3.5 py-3 text-[15px] leading-[1.75] [&_p]:my-1.5">{children}</div>
+      <div ref={body} className="select-text px-3.5 py-3 text-[15px] leading-[1.75] [&_p]:my-1.5">{children}</div>
     </div>
+  );
+}
+
+/** 표가 화면보다 넓으면 아래에 안내를 붙인다 */
+function Table({ wide, children }: { wide: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => setOver(el.scrollWidth > el.clientWidth + 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <>
+      <div ref={ref} className={`tablewrap${wide ? " wide" : ""}`}><table>{children}</table></div>
+      {over && <p className="!-mt-2 !mb-3 text-right text-[12.5px] text-t3">표를 옆으로 밀면 나머지 칸이 보여요</p>}
+    </>
   );
 }
 
@@ -78,8 +121,14 @@ const components: Components = {
   h2({ children }) {
     return <h2 className="!mt-6 border-t border-line pt-5">{children}</h2>;
   },
-  table({ children }) {
-    return <div className="tablewrap"><table>{children}</table></div>;
+  table({ node, children }) {
+    // 열이 6개 이상인 표(주별 계산)는 칸 안에서 줄을 바꾸지 않고 옆으로 밀어 보게 한다
+    const cols = (() => {
+      const head = node?.children.find((c) => c.type === "element" && c.tagName === "thead");
+      const tr = head && head.type === "element" ? head.children.find((c) => c.type === "element" && c.tagName === "tr") : undefined;
+      return tr && tr.type === "element" ? tr.children.filter((c) => c.type === "element").length : 0;
+    })();
+    return <Table wide={cols >= 6}>{children}</Table>;
   },
   td({ children, style }) {
     const t = textOf(children);

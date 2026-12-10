@@ -64,7 +64,8 @@ body {
 .answer th { text-align: left; font-weight: 600; color: var(--color-t3); font-size: 12.5px; padding: 7px 8px; border-bottom: 1px solid var(--color-line); background: #fafbfc; white-space: nowrap; }
 .answer td { padding: 8px; border-bottom: 1px solid var(--color-line2); vertical-align: top; }
 .answer th[align="right"], .answer td[align="right"] { text-align: right; }
-.answer .tablewrap { overflow-x: auto; margin: 0 -2px; }
+.answer .tablewrap { overflow-x: auto; margin: 0 -2px; -webkit-overflow-scrolling: touch; }
+.answer .tablewrap.wide td { white-space: nowrap; }
 .answer blockquote { margin: 8px 0; }
 .answer hr { border: 0; border-top: 1px solid var(--color-line); margin: 14px 0; }
 .answer code { font-family: inherit; }

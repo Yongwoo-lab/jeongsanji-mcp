@@ -89,7 +89,7 @@ export default function Home() {
   async function loadSample() {
     const r = await fetch("/samples/" + encodeURIComponent("근무표_예시.jpg"));
     await pick(await r.blob(), "근무표_예시.jpg");
-    if (!input.trim()) setInput("이 근무표대로 일했는데 제대로 받은 건가요?");
+    if (!input.trim() || EXAMPLES.some((e) => e.text === input)) setInput("이 근무표대로 일했는데 제대로 받은 건가요?");
     setTimeout(() => inputRef.current?.focus(), 0);
   }
 
@@ -106,13 +106,16 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, session_id: session, files: sent ? [{ name: sent.name, mime_type: sent.mime_type, data_base64: sent.data_base64 }] : undefined }),
-      });
+      }).catch(() => { throw new Error("인터넷 연결을 확인한 뒤 다시 보내 주세요."); });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.text) throw new Error(j.error || "답변을 받지 못했어요. 다시 보내 주세요.");
       if (j.session_id) setSession(j.session_id);
       setMsgs((m) => [...m, { role: "bot", text: j.text }]);
     } catch (e) {
       setMsgs((m) => [...m, { role: "bot", text: (e as Error).message, error: true }]);
+      // 다시 보내기 쉽게 보낸 글과 사진을 입력칸에 되돌려 둔다
+      setInput((cur) => cur || raw.trim());
+      setPhoto((cur) => cur || sent);
     } finally {
       setBusy(false);
     }
@@ -180,7 +183,7 @@ export default function Home() {
               <div className="mt-4 flex flex-wrap gap-2">
                 <button type="button" onClick={loadSample} className="rounded-full border border-primary-10 bg-sp-bg px-3.5 py-2 text-[15px] font-semibold text-primary-dark">예시 근무표 사진으로 해 보기</button>
                 {EXAMPLES.map((e) => (
-                  <button key={e.label} type="button" onClick={() => { setInput(e.text); setTimeout(() => inputRef.current?.focus(), 0); }} className="rounded-full border border-primary-10 bg-white px-3.5 py-2 text-[15px] font-semibold text-primary-dark">{e.label}</button>
+                  <button key={e.label} type="button" onClick={() => { setInput(e.text); setPhoto(null); setTimeout(() => inputRef.current?.focus(), 0); }} className="rounded-full border border-primary-10 bg-white px-3.5 py-2 text-[15px] font-semibold text-primary-dark">{e.label}</button>
                 ))}
               </div>
 

@@ -6,14 +6,44 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 
 from app import engine
+from mcp.server.fastmcp.exceptions import ToolError
+import mcp.server.fastmcp.tools.base as _tool_base
+
+_orig_run = _tool_base.Tool.run
+
+
+async def _run_without_echo(self, arguments, context=None, convert_result=False):
+    """검증 오류 문구에 입력값이 실리지 않도록 필드 이름만 알려 준다."""
+    try:
+        return await _orig_run(self, arguments, context, convert_result)
+    except ToolError as e:
+        cause = e.__cause__
+        fields = []
+        if cause is not None and hasattr(cause, "errors"):
+            try:
+                fields = sorted({str(err["loc"][0]) for err in cause.errors() if err.get("loc")})
+            except Exception:
+                fields = []
+        fields = [f for f in fields if f.isidentifier() and len(f) < 40]
+        raise ToolError("입력값 형식 오류" + (f": {', '.join(fields)} 값을 확인해 주세요." if fields else ".")) from None
+
+_tool_base.Tool.run = _run_without_echo
 
 mcp = FastMCP(
     "jeongsanji",
-    instructions="알바·단시간 근로자의 급여를 근로기준법·최저임금법 기준으로 점검하는 도구 모음입니다. 금액 판정은 반드시 analyze_pay 결과만 사용하세요.",
+    instructions="알바·단시간 근로자 급여를 근로기준법·최저임금법 기준으로 계산하는 규칙 엔진 도구 모음.",
     host="0.0.0.0", port=int(os.environ.get("PORT_MCP", "8000")),
     stateless_http=True, json_response=True,
     transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
 )
+
+
+def safe(fn, *a, **k):
+    """입력값을 결과나 오류 문구에 되돌려 싣지 않는다."""
+    try:
+        return fn(*a, **k)
+    except Exception:
+        return {"ok": False, "error": "입력값 형식을 확인해 주세요. 날짜는 YYYY-MM-DD, 금액·시급은 숫자로 넣어야 합니다."}
 
 
 class WeeklyPattern(BaseModel):
@@ -48,21 +78,25 @@ def analyze_pay(
     mode: str = "worker",
     workplace_name: Optional[str] = None,
 ) -> dict:
-    """알바·단시간 근로 급여 점검(핵심 도구). 근무 기록과 시급으로 '받아야 할 돈'을 원 단위로 계산하고, 받은 돈과 비교해 차액·위반 사항·근거 조문·사장님께 보낼 메시지·진정서 요지·증거 목록까지 만든다.
-    급여·주휴수당·야간/연장/공휴일 수당·최저임금·수습·휴게시간·체불 질문에는 항상 이 도구를 먼저 부른다.
+    """근무 기록과 시급으로 받아야 할 임금을 원 단위로 계산하고 받은 금액과 비교한다.
+    계산 항목: 기본급, 주휴수당, 연장·야간·휴일 가산(5인 이상), 최저임금·수습 감액·휴게시간 판정, 근거 조문, 정산 요청 문안·진정 요지·증거 목록.
 
+    입력
     - hourly_wage: 약속한 시급(원)
-    - work_log: 사용자가 적은 근무 기록 원문을 그대로 넣는다(가공 금지). 예: "12/1 18:00~23:00\\n12/3 18시~24시 휴게 30분"
-    - weekly_pattern: "매주 월수금 18~23시, 11월 한 달"처럼 반복 근무만 말했을 때 사용
-    - workplace_5plus: 상시 근로자 5명 이상이면 true, 4명 이하면 false, 모르면 비움(두 경우 모두 계산)
-    - paid_amount: 실제로 받은 돈(원, 세전 지급 총액). 3.3% 떼고 입금된 금액이면 그 금액을 넣고 paid_after_3_3_tax=true. 4대보험을 뗀 실수령액만 알면 세전 지급 총액을 물어본다
-    - probation/contract_months/simple_labor/employment_start: 수습 감액 판정용
-    - employment_ended_on: 퇴사일(마지막 주 주휴 판정)
-    - no_break_actually: 휴게시간 없이 일했다고 말했으면 true
-    - mode: 근로자면 'worker', 사장님이 급여를 미리 점검하면 'employer'
-    결과의 report_markdown을 그대로 보여 주고, 숫자는 결과에 있는 값만 쓴다."""
+    - work_log: 날짜별 근무 기록 문자열. 예: "12/1 18:00~23:00\n12/3 18시~24시 휴게 30분"
+    - weekly_pattern: 매주 반복 근무(요일·시작·끝·기간)
+    - workplace_5plus: 상시 근로자 5명 이상 true, 4명 이하 false, 미상 null(두 경우 모두 계산)
+    - paid_amount: 받은 금액(원, 세전 지급 총액). paid_after_3_3_tax: 3.3% 원천징수 뒤 금액이면 true
+    - probation, contract_months, simple_labor, employment_start: 수습 감액 판정용
+    - employment_ended_on: 퇴사일(YYYY-MM-DD)
+    - no_break_actually: 휴게시간 없이 근무했으면 true
+    - payslip_given, contract_written: 임금명세서·근로계약서 교부 여부
+    - mode: 'worker'(근로자) 또는 'employer'(사업주 사전 점검)
+    - workplace_name: 사업장 이름(문안 표기용, 20자 이내)
+
+    출력: results(경우별 받아야 할 돈·받은 돈·차액·항목), weeks, issues, good, assumptions, drafts, report_markdown(위 내용을 표로 정리한 글)"""
     wp = weekly_pattern.model_dump(by_alias=True) if weekly_pattern else None
-    return engine.analyze(hourly_wage=hourly_wage, work_log=work_log, weekly_pattern=wp, workplace_5plus=workplace_5plus,
+    return safe(engine.analyze,hourly_wage=hourly_wage, work_log=work_log, weekly_pattern=wp, workplace_5plus=workplace_5plus,
                           paid_amount=paid_amount, paid_after_3_3_tax=paid_after_3_3_tax, year=year, probation=probation,
                           contract_months=contract_months, employment_start=employment_start, simple_labor=simple_labor,
                           employment_ended_on=employment_ended_on, no_break_actually=no_break_actually,
@@ -72,16 +106,17 @@ def analyze_pay(
 @mcp.tool()
 def check_severance(start_date: str, end_date: str, weekly_hours: float, hourly_wage: Optional[int] = None,
                     last_3m_wages: Optional[int] = None) -> dict:
-    """퇴직금 대상 여부와 금액 계산. 근무 시작일·마지막 근무일(YYYY-MM-DD), 주 평균 근로시간을 넣는다.
-    퇴직 전 3개월 임금총액(last_3m_wages)을 알면 넣고, 모르면 시급(hourly_wage)으로 추정한다. 퇴직금 질문에만 쓴다."""
-    return engine.severance(start_date, end_date, weekly_hours, hourly_wage, last_3m_wages)
+    """퇴직금 대상 여부(계속근로 1년·주 15시간)와 금액을 계산한다.
+    입력: start_date, end_date(마지막 근무일, YYYY-MM-DD), weekly_hours(주 평균 근로시간), last_3m_wages(퇴직 전 3개월 임금총액, 선택), hourly_wage(임금총액을 모를 때 추정용, 선택).
+    출력: 대상 여부, 산정일수, 일평균임금, 퇴직금, 계산식, 근거 조문."""
+    return safe(engine.severance, start_date, end_date, weekly_hours, hourly_wage, last_3m_wages)
 
 
 @mcp.tool()
 def labor_law_guide(topic: str = "") -> dict:
-    """근거 조문 요지와 연도별 최저임금을 돌려준다. topic 예: '주휴', '휴게', '수습', '5인미만', '퇴직금', '체불처벌'.
-    계산이 필요 없는 제도 설명 질문에 쓴다."""
-    return engine.law_guide(topic)
+    """근로기준법·최저임금법·퇴직급여법의 관련 조문 요지와 연도별 최저임금을 돌려준다.
+    입력: topic(예: 주휴, 휴게, 수습감액, 5인미만, 퇴직금, 체불처벌). 비우면 전체."""
+    return safe(engine.law_guide, topic)
 
 
 def main():

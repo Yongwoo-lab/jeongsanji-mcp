@@ -1,4 +1,5 @@
 """정산지기 판정 엔진 — 같은 입력이면 언제나 같은 결과(난수·현재시각·외부호출 없음)."""
+import re
 from collections import OrderedDict
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
@@ -34,6 +35,17 @@ def _overlap(a0, a1, b0, b1):
     return max(0, min(a1, b1) - max(a0, b0))
 
 
+def clean_name(s):
+    """사업장 이름은 한글·영문·숫자·공백만 20자까지 남긴다(그 밖의 글은 싣지 않음)."""
+    if not s:
+        return None
+    s = re.sub(r"[^0-9A-Za-z가-힣 ]", "", str(s))[:20].strip()
+    low = s.lower()
+    if not s or any(w in low for w in ("system", "assistant", "ignore", "지시", "무시", "프롬프트", "prompt")):
+        return None
+    return s
+
+
 def required_break(work_min):
     return 60 if work_min >= 480 else 30 if work_min >= 240 else 0
 
@@ -65,6 +77,8 @@ def analyze(
     mode: str = "worker",
     workplace_name: str | None = None,
 ):
+    mode = "employer" if mode == "employer" else "worker"
+    workplace_name = clean_name(workplace_name)
     # ---------- 1. 근무 목록 ----------
     shifts, skipped = parse_work_log(work_log or "", year)
     if weekly_pattern:
@@ -80,7 +94,7 @@ def analyze(
     shifts = uniq
     if not shifts:
         return {"ok": False, "error": "근무 기록에서 날짜와 시간을 읽지 못했습니다. 예: '12/1 18:00~23:00' 또는 '매주 월수금 18:00~23:00, 11/1~11/30'",
-                "unparsed_lines": skipped}
+                "unparsed_line_count": len(skipped)}
 
     assumptions, issues, good = [], [], []
     start_d = _ymd(employment_start) if employment_start else _ymd(shifts[0]["date"])
@@ -276,7 +290,7 @@ def analyze(
     if mode == "worker" and paid_gross is not None and any((s["차액"] or 0) > 0 for s in shortfalls):
         issues.append(OrderedDict(level="참고", title="2026.10.8.부터 체불 처벌 강화", detail="임금체불 법정형이 5년 이하 징역·5천만 원 이하 벌금으로 높아졌습니다. 임금채권은 3년이 지나면 소멸합니다.", law=rules.law("체불처벌")))
     if skipped:
-        assumptions.append(f"읽지 못한 줄 {len(skipped)}개는 계산에서 뺐습니다: " + " / ".join(skipped[:3]))
+        assumptions.append(f"날짜나 시간을 읽지 못한 줄 {len(skipped)}개는 계산에서 뺐습니다.")
 
     if paid_gross is not None and all((x["차액"] or 0) <= 0 for x in shortfalls):
         good.insert(0, f"받은 돈 {comma(paid_gross)}이 받아야 할 돈 이상입니다. 급여는 제대로 받았습니다.")
@@ -288,7 +302,7 @@ def analyze(
         period_from=days[0]['date'].isoformat(), period_to=days[-1]['date'].isoformat(),
         shift_count=len(days), total_work=hm(tot["work_min"]), hourly_wage=hourly_wage,
         results=shortfalls, weeks=week_rows, issues=issues, good=good, assumptions=assumptions,
-        unparsed_lines=skipped,
+        unparsed_line_count=len(skipped),
         shifts=[OrderedDict(날짜=f"{x['date'].month}/{x['date'].day}({x['wd']})", 시간=f"{fmt_hm(x['start'])}~{fmt_hm(x['end'])}",
                             휴게=f"{x['brk']}분" + ("(추정)" if x["bsrc"] == "추정" else ""), 근로=hm(x["work"]),
                             야간=hm(x["night"]) if x["night"] else "", 공휴일=x["holiday"] or "", 적용시급=x["rate"]) for x in days],

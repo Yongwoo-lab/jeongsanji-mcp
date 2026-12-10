@@ -179,7 +179,7 @@ export default function Answer({ text }: { text: string }) {
       )}
       {rest && (
         <div className="mt-2 px-0.5">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>{withTel}</ReactMarkdown>
+          <ReactMarkdown remarkPlugins={[[remarkGfm, { singleTilde: false }]]} components={components}>{withTel}</ReactMarkdown>
         </div>
       )}
     </div>

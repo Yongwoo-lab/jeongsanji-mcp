@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Pretendard Local";
+  src: url("/fonts/PretendardVariable.woff2") format("woff2-variations");
+  font-weight: 45 920;
+  font-display: swap;
+}
+
+/* KRDS 기준 토큰 (다시서기 포항과 같은 값) */
+@theme {
+  --font-sans: "Pretendard GOV Variable", "Pretendard GOV", "Pretendard Variable", "Pretendard Local", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --color-primary-5: #ecf2fe;
+  --color-primary-10: #d8e5fd;
+  --color-primary-20: #b1cefb;
+  --color-primary: #256ef4;
+  --color-primary-dark: #0b50d0;
+  --color-ink: #1d2939;
+  --color-t2: #464c53;
+  --color-t3: #646e78;
+  --color-line: #e6e8ea;
+  --color-line2: #f0f2f4;
+  --color-bg: #f5f7fa;
+  --color-me: #eaf1fe;
+  --color-short: #d50136;
+  --color-short-bg: #fdedf0;
+  --color-ok: #1f7a3a;
+  --color-ok-bg: #e8f5ec;
+  --color-chk: #8a5a00;
+  --color-chk-bg: #fff4dc;
+  --color-sp: #0b50d0;
+  --color-sp-bg: #eff5ff;
+}
+
+html { font-size: 16px; }
+body {
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  background: #fff;
+  letter-spacing: -0.2px;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+.num { font-variant-numeric: tabular-nums; }
+
+@keyframes bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.loadbar { animation: bar 1.6s cubic-bezier(.4,0,.2,1) infinite; }
+@media (prefers-reduced-motion: reduce) { .loadbar { animation: none; } }
+
+/* 답변 본문 */
+.answer { font-size: 15.5px; line-height: 1.7; }
+.answer h2 { font-size: 16px; font-weight: 700; margin: 18px 0 6px; letter-spacing: -0.3px; }
+.answer h3 { font-size: 15px; font-weight: 700; margin: 14px 0 4px; }
+.answer p { margin: 6px 0; }
+.answer strong { font-weight: 700; }
+.answer ul, .answer ol { margin: 4px 0 8px; padding-left: 0; list-style: none; }
+.answer li { position: relative; padding-left: 14px; margin: 3px 0; }
+.answer ul > li::before { content: ""; position: absolute; left: 3px; top: 0.78em; width: 4px; height: 4px; border-radius: 9px; background: #8a939c; }
+.answer ol { counter-reset: n; }
+.answer ol > li { counter-increment: n; padding-left: 20px; }
+.answer ol > li::before { content: counter(n) "."; position: absolute; left: 0; color: var(--color-t3); font-variant-numeric: tabular-nums; }
+.answer table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.answer th { text-align: left; font-weight: 600; color: var(--color-t3); font-size: 12.5px; padding: 7px 8px; border-bottom: 1px solid var(--color-line); background: #fafbfc; white-space: nowrap; }
+.answer td { padding: 8px; border-bottom: 1px solid var(--color-line2); vertical-align: top; }
+.answer th[align="right"], .answer td[align="right"] { text-align: right; }
+.answer .tablewrap { overflow-x: auto; margin: 0 -2px; }
+.answer blockquote { margin: 8px 0; }
+.answer hr { border: 0; border-top: 1px solid var(--color-line); margin: 14px 0; }
+.answer code { font-family: inherit; }

@@ -246,6 +246,7 @@ export default function Home() {
                   </div>
                 </div>
               )}
+              {!busy && <div className="border-t border-line2 pt-3"><Footer compact /></div>}
               <div ref={endRef} />
             </div>
 
@@ -260,7 +261,6 @@ export default function Home() {
                 <button disabled={!canSend} aria-label="보내기" className="grid size-[42px] flex-none place-items-center rounded-[10px] bg-primary text-white disabled:opacity-40"><SendIcon /></button>
               </form>
               {notice && <p className="mt-1.5 px-1 text-[12.5px] text-chk" role="status">{notice}</p>}
-              <div className="mt-2"><Footer compact /></div>
             </div>
           </section>
         </main>

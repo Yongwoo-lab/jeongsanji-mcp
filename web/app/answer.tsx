@@ -33,7 +33,7 @@ const TAGS: Record<string, string> = {
 };
 
 function Issue({ tag, body }: { tag: string; body: string }) {
-  const m = body.match(/^(.*?)\s*(\((?:근로기준법|최저임금법|근로자퇴직급여|시행령)[^)]*\))\s*$/);
+  const m = body.match(/^(.*?)\s*(\((?:근로기준법|최저임금법|근로자퇴직급여|시행령)(?:[^()]|\([^()]*\))*\))\s*$/);
   const main = m ? m[1] : body;
   const law = m ? m[2].slice(1, -1) : "";
   const [title, ...rest] = main.split(/\s+—\s+/);
@@ -140,7 +140,7 @@ const components: Components = {
     const tagged = kids.length > 0 && kids.every((k) => /^\[[^\]]+\]/.test(textOf(k).trim()));
     if (tagged) {
       return (
-        <ul className="!my-1 rounded-xl border border-line bg-white !px-3.5">
+        <ul className="issues !my-1 rounded-xl border border-line bg-white">
           {kids.map((k, i) => {
             const s = textOf(k).trim();
             const m = s.match(/^\[([^\]]+)\]\s*(.*)$/s);

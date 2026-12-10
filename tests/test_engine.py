@@ -46,7 +46,9 @@ def test_ambiguous_time_is_stated():
     base = dict(hourly_wage=10320, paid_amount=50000)
     r = engine.analyze(work_log="12/2 6시~11시", **base)
     a = [x for x in r["assumptions"] if "오전·오후" in x]
-    assert a and "12/2 06:00~11:00" in a[0] and "6시~11시" not in a[0]
+    assert a and "12/2 06:00–11:00" in a[0] and "6시~11시" not in a[0]
+    two = [x for x in engine.analyze(work_log="12/2 6시~11시\n12/4 6시~11시", **base)["assumptions"] if "오전·오후" in x][0]
+    assert "12/4 06:00–11:00" in two and "~" not in two  # 취소선 방지
     for clear in ("12/2 06:00~11:00", "12/2 오후 6시~11시", "12/2 18시~23시", "12/2 22시~익일 6시"):
         assert not any("오전·오후" in x for x in engine.analyze(work_log=clear, **base)["assumptions"]), clear
 

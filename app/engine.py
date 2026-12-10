@@ -291,8 +291,8 @@ def analyze(
         issues.append(OrderedDict(level="참고", title="2026.10.8.부터 체불 처벌 강화", detail="임금체불 법정형이 5년 이하 징역·5천만 원 이하 벌금으로 높아졌습니다. 임금채권은 3년이 지나면 소멸합니다.", law=rules.law("체불처벌")))
     amb = [s for s in shifts if s.get("time_assumed")]
     if amb:
-        # 사용자 원문 대신 날짜와 해석한 시각만 싣는다
-        shown = ", ".join(f"{int(s['date'][5:7])}/{int(s['date'][8:])} {fmt_hm(s['start_min'])}~{fmt_hm(s['end_min'] % 1440)}" for s in amb[:5])
+        # 사용자 원문 대신 날짜와 해석한 시각만 싣는다. '~'를 한 줄에 두 번 쓰면 마크다운이 취소선으로 바꾸므로 '–'를 쓴다
+        shown = ", ".join(f"{int(s['date'][5:7])}/{int(s['date'][8:])} {fmt_hm(s['start_min'])}–{fmt_hm(s['end_min'] % 1440)}" for s in amb[:5])
         more = f" 외 {len(amb) - 5}일" if len(amb) > 5 else ""
         assumptions.append(f"오전·오후 표시가 없는 근무 시각은 이렇게 읽고 계산했습니다: {shown}{more}. 다르면(예: 오후) 알려 주세요. 다시 계산합니다.")
     if skipped:

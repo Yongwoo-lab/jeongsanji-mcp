@@ -55,7 +55,7 @@ def analyze_pay(
     - work_log: 사용자가 적은 근무 기록 원문을 그대로 넣는다(가공 금지). 예: "12/1 18:00~23:00\\n12/3 18시~24시 휴게 30분"
     - weekly_pattern: "매주 월수금 18~23시, 11월 한 달"처럼 반복 근무만 말했을 때 사용
     - workplace_5plus: 상시 근로자 5명 이상이면 true, 4명 이하면 false, 모르면 비움(두 경우 모두 계산)
-    - paid_amount: 실제로 받은 돈(원). paid_after_3_3_tax: 3.3% 떼고 받은 금액이면 true
+    - paid_amount: 실제로 받은 돈(원, 세전 지급 총액). 3.3% 떼고 입금된 금액이면 그 금액을 넣고 paid_after_3_3_tax=true. 4대보험을 뗀 실수령액만 알면 세전 지급 총액을 물어본다
     - probation/contract_months/simple_labor/employment_start: 수습 감액 판정용
     - employment_ended_on: 퇴사일(마지막 주 주휴 판정)
     - no_break_actually: 휴게시간 없이 일했다고 말했으면 true

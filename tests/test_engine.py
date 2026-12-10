@@ -40,3 +40,18 @@ def test_parse_variants():
     s, sk = parse_work_log("12월 3일 오후 6시~11시\n12.5 (금) 17:30~22:30 휴게30분\n2026-12-07 9시반-13시\n메모: 대타", 2026)
     assert [(x["date"], x["start_min"], x["end_min"]) for x in s] == [("2026-12-03", 1080, 1380), ("2026-12-05", 1050, 1350), ("2026-12-07", 570, 780)]
     assert sk == ["메모: 대타"]
+
+
+def test_ambiguous_time_is_stated():
+    base = dict(hourly_wage=10320, paid_amount=50000)
+    r = engine.analyze(work_log="12/2 6시~11시", **base)
+    a = [x for x in r["assumptions"] if "오전·오후" in x]
+    assert a and "12/2 06:00~11:00" in a[0] and "6시~11시" not in a[0]
+    for clear in ("12/2 06:00~11:00", "12/2 오후 6시~11시", "12/2 18시~23시", "12/2 22시~익일 6시"):
+        assert not any("오전·오후" in x for x in engine.analyze(work_log=clear, **base)["assumptions"]), clear
+
+
+def test_3_3_cites_worker_definition():
+    r = engine.analyze(work_log="12/1 18:00~22:00", hourly_wage=11000, paid_amount=40000, paid_after_3_3_tax=True)
+    i = [x for x in r["issues"] if "3.3%" in x["title"]][0]
+    assert i["law"]["조문"].startswith("근로기준법 제2조")

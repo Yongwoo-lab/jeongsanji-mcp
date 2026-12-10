@@ -40,7 +40,9 @@ def parse_range(text):
         e += 24 * 60  # 자정을 넘김(예: 22시~6시)
     if e - s > 20 * 60 or e - s <= 0:
         return None
-    return s, e, m.span()
+    # 오전·오후 말이 없고 '6시~11시'처럼 두 시각이 모두 12 이하이며 ':' 표기도 아니면 오전·오후가 애매하다
+    ambiguous = not (g["ap1"] or g["ap2"]) and ":" not in m.group(0) and int(g["h1"]) <= 12 and int(g["h2"]) <= 12
+    return s, e, ambiguous
 
 
 def parse_break(text):
@@ -78,10 +80,11 @@ def parse_work_log(text: str, year: int = 2026):
         if not r:
             skipped.append(line)
             continue
-        s, e, _ = r
+        s, e, amb = r
         brk, src = parse_break(rest)
         shifts.append({"date": dt.isoformat(), "start_min": s, "end_min": e,
-                       "break_min": brk, "break_source": src, "skip_break_requested": bool(_SKIPREQ.search(rest))})
+                       "break_min": brk, "break_source": src, "skip_break_requested": bool(_SKIPREQ.search(rest)),
+                       "time_assumed": amb})
     shifts.sort(key=lambda x: (x["date"], x["start_min"]))
     return shifts, skipped
 
@@ -99,7 +102,7 @@ def expand_pattern(days: str, start: str, end: str, date_from: str, date_to: str
     r = parse_range(f"{start}~{end}")
     if not r or not sel:
         return []
-    s, e, _ = r
+    s, e, amb = r
     d0, d1 = date.fromisoformat(date_from), date.fromisoformat(date_to)
     skip = set(skip_dates or [])
     out, d = [], d0
@@ -107,7 +110,7 @@ def expand_pattern(days: str, start: str, end: str, date_from: str, date_to: str
         if d.weekday() in sel and d.isoformat() not in skip:
             out.append({"date": d.isoformat(), "start_min": s, "end_min": e,
                         "break_min": break_minutes, "break_source": "기록" if break_minutes is not None else None,
-                        "skip_break_requested": False})
+                        "skip_break_requested": False, "time_assumed": amb})
         d += timedelta(days=1)
     return out
 
